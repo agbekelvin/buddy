@@ -1,0 +1,2 @@
+# buddy
+Pet ai
