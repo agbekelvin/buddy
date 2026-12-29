@@ -19,13 +19,12 @@ jobs:
           cache: true
       - name: Generate Android folder
         run: |
-          flutter create --platforms=android --project-name pocket_buddy .
+          flutter create --platforms=android --org com.example --project-name pocket_buddy .
           rm -rf test
-          sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
-      - run: flutter build apk --release
+      - run: flutter build apk --release --split-per-abi
       - uses: actions/upload-artifact@v4
         with:
           name: pocket-buddy-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: build/app/outputs/flutter-apk/app-*-release.apk

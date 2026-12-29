@@ -1,0 +1,3 @@
+<resources>
+    <string name="screen_help">When you tap the Buddy bubble, reads the text on the current screen so you can ask about it. It is sent to the AI only if your question needs it. Password fields are skipped.</string>
+</resources>

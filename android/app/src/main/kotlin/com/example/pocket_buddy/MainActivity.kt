@@ -1,0 +1,72 @@
+package com.example.pocket_buddy
+
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.provider.AlarmClock
+import android.provider.MediaStore
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+class MainActivity : FlutterActivity() {
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "buddy/overlay").setMethodCallHandler { call, result ->
+            val service = Intent(this, OverlayService::class.java)
+            when (call.method) {
+                "start" -> if (!Settings.canDrawOverlays(this)) {
+                    startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                    result.success(false)
+                } else {
+                    if (Build.VERSION.SDK_INT >= 26) startForegroundService(service) else startService(service)
+                    result.success(true)
+                }
+                "stop" -> { stopService(service); result.success(true) }
+                "set_alarm" -> result.success(open(Intent(AlarmClock.ACTION_SET_ALARM)
+                    .putExtra(AlarmClock.EXTRA_HOUR, call.argument<Int>("hour"))
+                    .putExtra(AlarmClock.EXTRA_MINUTES, call.argument<Int>("minute"))
+                    .putExtra(AlarmClock.EXTRA_MESSAGE, call.argument<String>("label")),
+                    "Alarm request sent to the clock app."))
+                "whatsapp_draft" -> result.success(open(Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .setPackage("com.whatsapp").putExtra(Intent.EXTRA_TEXT, call.argument<String>("text")),
+                    "WhatsApp opened with the draft. The user picks the chat and presses send."))
+                "read_screen" -> {
+                    result.success(ScreenReader.snapshot.ifEmpty { "No screen captured. Turn on screen reading in the menu, then tap the floating bubble over the screen." })
+                    ScreenReader.snapshot = ""
+                }
+                "music_status" -> result.success(
+                    if (getSystemService(AudioManager::class.java).isMusicActive) "Audio is playing." else "Nothing is playing.")
+                "list_songs" -> result.success(songs())
+                "screen_settings" -> result.success(open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), "Opened"))
+                "storage" -> {
+                    requestPermissions(arrayOf(audioPermission()), 7)
+                    result.success(true)
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun open(intent: Intent, done: String): String = try {
+        startActivity(intent); done
+    } catch (e: Exception) { "Could not do that: no suitable app." }
+
+    private fun audioPermission() =
+        if (Build.VERSION.SDK_INT >= 33) "android.permission.READ_MEDIA_AUDIO"
+        else "android.permission.READ_EXTERNAL_STORAGE"
+
+    private fun songs(): String {
+        if (checkSelfPermission(audioPermission()) != PackageManager.PERMISSION_GRANTED)
+            return "No permission. Ask the user to tap Allow music files in the menu."
+        val titles = mutableListOf<String>()
+        contentResolver.query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+            arrayOf(MediaStore.Audio.Media.TITLE), null, null, null)?.use {
+            while (it.moveToNext() && titles.size < 100) titles.add(it.getString(0) ?: "")
+        }
+        return titles.joinToString("\n").ifEmpty { "No songs found." }
+    }
+}

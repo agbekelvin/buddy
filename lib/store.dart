@@ -41,6 +41,9 @@ class Store {
     return Store(p, chats, p.getStringList('todos') ?? <String>[]);
   }
 
+  String get name => prefs.getString('name') ?? '';
+  Future<void> setName(String v) => prefs.setString('name', v.trim());
+
   String get apiKey => prefs.getString('key') ?? '';
   Future<void> setApiKey(String v) => prefs.setString('key', v.trim());
 
