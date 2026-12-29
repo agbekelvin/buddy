@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:ui';
+import 'emotion.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class Message {
@@ -43,6 +45,10 @@ class Store {
 
   String get name => prefs.getString('name') ?? '';
   Future<void> setName(String v) => prefs.setString('name', v.trim());
+
+  String get botName => prefs.getString('bot') ?? 'Buddy';
+  bool get cat => prefs.getBool('cat') ?? false;
+  Color get tint => moods[prefs.getInt('tint') ?? 0].color;
 
   String get apiKey => prefs.getString('key') ?? '';
   Future<void> setApiKey(String v) => prefs.setString('key', v.trim());

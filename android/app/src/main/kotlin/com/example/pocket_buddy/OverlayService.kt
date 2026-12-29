@@ -18,6 +18,7 @@ class OverlayService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         notifyRunning()
+        if (intent?.action == "stop") getSharedPreferences("overlay", MODE_PRIVATE).edit().putBoolean("on", false).apply()
         if (intent?.action == "stop" || !Settings.canDrawOverlays(this)) stopSelf()
         else if (bubble == null) addBubble()
         return START_NOT_STICKY

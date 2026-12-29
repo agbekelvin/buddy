@@ -13,19 +13,38 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private fun prefs() = getSharedPreferences("overlay", MODE_PRIVATE)
+
+    // Hide the bubble inside the app, float it when the user leaves.
+    override fun onStart() {
+        super.onStart()
+        stopService(Intent(this, OverlayService::class.java))
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations && prefs().getBoolean("on", true) && Settings.canDrawOverlays(this)) {
+            val service = Intent(this, OverlayService::class.java)
+            try {
+                if (Build.VERSION.SDK_INT >= 26) startForegroundService(service) else startService(service)
+            } catch (e: Exception) { }
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "buddy/overlay").setMethodCallHandler { call, result ->
-            val service = Intent(this, OverlayService::class.java)
             when (call.method) {
-                "start" -> if (!Settings.canDrawOverlays(this)) {
-                    startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-                    result.success(false)
-                } else {
-                    if (Build.VERSION.SDK_INT >= 26) startForegroundService(service) else startService(service)
+                "start" -> {
+                    prefs().edit().putBoolean("on", true).apply()
+                    val allowed = Settings.canDrawOverlays(this)
+                    if (!allowed) startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                    result.success(allowed)
+                }
+                "stop" -> {
+                    prefs().edit().putBoolean("on", false).apply()
                     result.success(true)
                 }
-                "stop" -> { stopService(service); result.success(true) }
                 "set_alarm" -> result.success(open(Intent(AlarmClock.ACTION_SET_ALARM)
                     .putExtra(AlarmClock.EXTRA_HOUR, call.argument<Int>("hour"))
                     .putExtra(AlarmClock.EXTRA_MINUTES, call.argument<Int>("minute"))
