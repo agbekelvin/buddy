@@ -8,6 +8,7 @@ ThemeData theme(Brightness b) {
   final dark = b == Brightness.dark;
   return ThemeData(
     brightness: b,
+    fontFamily: 'Nunito',
     colorScheme: ColorScheme.fromSeed(seedColor: accent, brightness: b).copyWith(
         primary: accent,
         onPrimary: Colors.white,

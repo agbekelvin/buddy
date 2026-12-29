@@ -16,3 +16,11 @@ flutter:
   uses-material-design: true
   assets:
     - assets/buddy.png
+    - assets/images/wave.png
+    - assets/images/bubble.png
+  fonts:
+    - family: Nunito
+      fonts:
+        - asset: assets/fonts/Nunito-Regular.ttf
+        - asset: assets/fonts/Nunito-Bold.ttf
+          weight: 700

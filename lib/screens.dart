@@ -83,7 +83,9 @@ class _OnboardingState extends State<Onboarding> {
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(32),
               child: Column(children: [
-                Image.asset(buddyImage, width: 120),
+                Image.asset(
+                    const [buddyImage, 'assets/images/wave.png', 'assets/images/bubble.png'][step],
+                    width: 120),
                 const SizedBox(height: 24),
                 Text(titles[step], style: const TextStyle(fontSize: 26)),
                 const SizedBox(height: 12),

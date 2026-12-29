@@ -1,0 +1,4 @@
+buddy.png: Noto Emoji hatching chick (U+1F423) by Google, enlarged.
+From the npm package emoji-datasource-google. Noto image resources: Apache License 2.0.
+images/: Noto Emoji by Google (Apache License 2.0).
+fonts/: Nunito, SIL Open Font License 1.1.
