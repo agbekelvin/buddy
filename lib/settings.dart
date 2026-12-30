@@ -51,6 +51,15 @@ class Settings extends StatelessWidget {
         action(Icons.cancel_outlined, 'Turn off floating bubble', 'stop'),
         action(Icons.screen_search_desktop_outlined, 'Screen reading', 'screen_settings'),
         action(Icons.library_music_outlined, 'Allow music files', 'storage'),
-        field('Anthropic API key', store.apiKey, store.setApiKey, secret: true),
+        SwitchListTile(
+          title: const Text('Use Groq instead of Claude'),
+          value: store.useGroq,
+          onChanged: (v) async {
+            await store.prefs.setBool('useGroq', v);
+            changed();
+          },
+        ),
+        field('Anthropic API key', store.claudeKey, store.setApiKey, secret: true),
+        field('Groq API key', store.groqKey, (v) => store.prefs.setString('groqKey', v.trim()), secret: true),
       ]);
 }

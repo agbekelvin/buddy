@@ -50,7 +50,10 @@ class Store {
   bool get cat => prefs.getBool('cat') ?? false;
   Color get tint => moods[prefs.getInt('tint') ?? 0].color;
 
-  String get apiKey => prefs.getString('key') ?? '';
+  bool get useGroq => prefs.getBool('useGroq') ?? false;
+  String get claudeKey => prefs.getString('key') ?? '';
+  String get groqKey => prefs.getString('groqKey') ?? '';
+  String get apiKey => useGroq ? groqKey : claudeKey;
   Future<void> setApiKey(String v) => prefs.setString('key', v.trim());
 
   Future<void> save() async {

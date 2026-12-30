@@ -74,7 +74,7 @@ class Bubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = SelectableText(message.text,
-        style: TextStyle(height: 1.35, color: message.me ? Colors.white : null));
+        style: TextStyle(height: 1.35, color: message.me ? Colors.black : null));
     if (!message.me) return Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: text);
     return Align(
       alignment: Alignment.centerRight,
@@ -83,9 +83,37 @@ class Bubble extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.primary,
-            borderRadius: BorderRadius.circular(16)),
+            borderRadius: BorderRadius.circular(22).copyWith(bottomRight: const Radius.circular(6))),
         child: text,
       ),
     );
   }
+}
+
+/// Squash and spring back when tapped.
+class Bounce extends StatefulWidget {
+  const Bounce({super.key, required this.child, required this.onTap, this.onDoubleTap});
+  final Widget child;
+  final VoidCallback onTap;
+  final VoidCallback? onDoubleTap;
+  @override
+  State<Bounce> createState() => _BounceState();
+}
+
+class _BounceState extends State<Bounce> {
+  bool down = false;
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTapDown: (_) => setState(() => down = true),
+        onTapUp: (_) => setState(() => down = false),
+        onTapCancel: () => setState(() => down = false),
+        onTap: widget.onTap,
+        onDoubleTap: widget.onDoubleTap,
+        child: AnimatedScale(
+          scale: down ? 0.75 : 1,
+          duration: Duration(milliseconds: down ? 90 : 500),
+          curve: down ? Curves.easeOut : Curves.elasticOut,
+          child: widget.child,
+        ),
+      );
 }

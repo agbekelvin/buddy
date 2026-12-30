@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'emotion.dart';
 import 'screens.dart';
 import 'session.dart';
@@ -50,7 +51,7 @@ class _HomeState extends State<Home> {
     final s = widget.store;
     final list = [...session.chat.messages, if (session.busy) Message('Thinking…', false)];
     return Column(children: [
-      GestureDetector(
+      Bounce(
         onTap: () => session.feel(excited),
         onDoubleTap: () => session.feel(love),
         child: Avatar(mood: session.mood, size: list.isEmpty ? 170 : 72, music: music, cat: s.cat, tint: s.tint),
@@ -59,6 +60,19 @@ class _HomeState extends State<Home> {
         child: list.isEmpty
             ? Center(child: Text('Hey ${s.name}! What’s new?', style: const TextStyle(fontSize: 22)))
             : ListView.builder(reverse: true, itemCount: list.length, itemBuilder: (_, i) => Bubble(list[list.length - 1 - i])),
+      ),
+      SizedBox(
+        height: 48,
+        child: ListView(scrollDirection: Axis.horizontal, children: [
+          for (final q in ['Tell me a joke', 'Focus 25', 'My list', 'Flip a coin'])
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ActionChip(
+                  shape: const StadiumBorder(),
+                  label: Text(q),
+                  onPressed: () => q == 'Focus 25' ? setState(() => focusLeft = 25 * 60) : session.send(q)),
+            ),
+        ]),
       ),
       Row(children: [
         Expanded(child: InputBar(session: session)),
@@ -172,8 +186,21 @@ class _HomeState extends State<Home> {
           child: Column(children: [
             Row(children: [
               Builder(
-                builder: (c) => IconButton.filledTonal(
-                    onPressed: () => Scaffold.of(c).openDrawer(), icon: const Icon(Icons.view_sidebar_outlined)),
+                builder: (c) => PopupMenuButton<String>(
+                  icon: const Icon(Icons.menu),
+                  onSelected: (v) {
+                    if (v == 'new') session.open();
+                    if (v == 'list') Scaffold.of(c).openDrawer();
+                    if (v == 'mood') session.feel(moods[(moods.indexOf(session.mood) + 1) % moods.length]);
+                    if (v == 'bubble') overlay.invokeMethod('start');
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'new', child: Text('New chat')),
+                    PopupMenuItem(value: 'list', child: Text('Chat list and settings')),
+                    PopupMenuItem(value: 'mood', child: Text('Try a mood')),
+                    PopupMenuItem(value: 'bubble', child: Text('Turn on bubble')),
+                  ],
+                ),
               ),
               Expanded(
                 child: Center(
@@ -188,16 +215,20 @@ class _HomeState extends State<Home> {
                   ),
                 ),
               ),
-              IconButton.filledTonal(
-                  onPressed: () => overlay.invokeMethod('start'), icon: const Icon(Icons.bubble_chart_outlined)),
+              IconButton.filledTonal(onPressed: () => SystemNavigator.pop(), icon: const Icon(Icons.close)),
             ]),
             Align(
               alignment: Alignment.centerLeft,
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(tab == 0 ? widget.store.botName : 'Tasks',
+                child: Text(tab == 0 ? 'Chat' : 'Tasks',
                     style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w700)),
               ),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(widget.store.apiKey.isEmpty ? 'Offline basics' : 'Online AI',
+                  style: const TextStyle(color: Colors.grey)),
             ),
             Expanded(child: ListenableBuilder(listenable: session, builder: (_, __) => tab == 0 ? chat() : tasks())),
           ]),

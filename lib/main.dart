@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'screens.dart';
 import 'store.dart';
 
-const accent = Color(0xFF5B5BEA);
+const accent = Color(0xFFF0A81C);
 
 ThemeData theme(Brightness b) {
   final dark = b == Brightness.dark;
@@ -11,8 +11,8 @@ ThemeData theme(Brightness b) {
     fontFamily: 'Nunito',
     colorScheme: ColorScheme.fromSeed(seedColor: accent, brightness: b).copyWith(
         primary: accent,
-        onPrimary: Colors.white,
-        surface: dark ? Colors.black : const Color(0xFFF2F2F7),
+        onPrimary: Colors.black,
+        surface: dark ? const Color(0xFF0F1013) : const Color(0xFFF2F2F7),
         surfaceContainer: dark ? const Color(0xFF1C1C1E) : Colors.white),
   );
 }
