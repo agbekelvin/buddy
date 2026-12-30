@@ -32,12 +32,18 @@ class _AvatarState extends State<Avatar> with SingleTickerProviderStateMixin {
         animation: clock,
         builder: (_, __) {
           final beat = widget.music ? sin(clock.value * 16 * pi) : widget.mood.wave(clock.value);
+          // While music plays it takes turns: nod, sway, bounce.
+          final dance = widget.music ? (clock.value * 3).floor() % 3 : -1;
+          final step = sin(clock.value * 16 * pi);
+          final size = widget.size;
           return Transform.translate(
-            offset: Offset(0, beat * widget.size * 0.025),
+            offset: Offset(dance == 1 ? step * size * 0.06 : 0,
+                dance == 2 ? -step.abs() * size * 0.09 : beat * size * 0.025),
             child: Transform.rotate(
-              angle: widget.music ? beat * 0.08 : 0,
+              angle: dance == 1 ? step * 0.14 : 0,
+              alignment: Alignment.bottomCenter,
               child: CustomPaint(
-                size: Size.square(widget.size),
+                size: Size.square(size),
                 painter: _Face(widget.mood, color ?? base, clock.value, widget.music, widget.cat),
               ),
             ),
@@ -73,6 +79,9 @@ class _Face extends CustomPainter {
     c.drawCircle(centre, 27, Paint()
       ..shader = const RadialGradient(center: Alignment(-0.4, -0.5), colors: [Color(0x99FFFFFF), Color(0x00FFFFFF), Color(0x40000000)], stops: [0, 0.6, 1])
           .createShader(Rect.fromCircle(center: centre, radius: 27)));
+    final nod = music && (t * 3).floor() % 3 == 0 ? sin(t * 16 * pi).abs() * 6 : 0.0;
+    c.save();
+    c.translate(0, nod);
     c.drawRRect(RRect.fromLTRBR(8, 13, 48, 44, const Radius.circular(15)), Paint()..color = const Color(0xFF12142E));
 
     final blink = t > 0.95;
@@ -88,7 +97,20 @@ class _Face extends CustomPainter {
     for (final x in [14.0, 42.0]) {
       c.drawOval(Rect.fromCenter(center: Offset(x, 34), width: 7, height: 4), Paint()..color = const Color(0x88FF7FB0));
     }
+    c.restore();
     if (music) {
+      // Notes float up and out of both headphones.
+      for (var i = 0; i < 4; i++) {
+        final life = (t * 4 + i * 0.25) % 1;
+        final side = i.isEven ? -1.0 : 1.0;
+        final note = TextPainter(
+          text: TextSpan(
+              text: i < 2 ? '♪' : '♫',
+              style: TextStyle(fontSize: 11, color: glow.withAlpha(((1 - life) * 255).round()))),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        note.paint(c, Offset(28 + side * (26 + life * 14) - 4 + sin(life * 2 * pi) * 3, 20 - life * 30));
+      }
       c.drawArc(const Rect.fromLTRB(1, -2, 55, 50), pi, pi, false, Paint()..color = const Color(0xFF2B2E55)..style = PaintingStyle.stroke..strokeWidth = 5);
       for (final x in [-3.0, 49.0]) {
         c.drawRRect(RRect.fromLTRBR(x, 22, x + 10, 40, const Radius.circular(5)), Paint()..color = const Color(0xFFFF5FA2));

@@ -23,7 +23,9 @@ class ScreenReader : AccessibilityService() {
             (n.text ?: n.contentDescription)?.let { out.appendLine(it) }
             for (i in 0 until n.childCount) walk(n.getChild(i))
         }
-        walk(rootInActiveWindow)
-        snapshot = out.toString()
+        // Skip Buddy's own windows so the app underneath is read.
+        val root = windows.mapNotNull { it.root }.firstOrNull { it.packageName?.toString() != packageName } ?: rootInActiveWindow
+        if (root?.packageName?.toString() != packageName) walk(root)
+        if (out.isNotEmpty()) snapshot = out.toString()
     }
 }

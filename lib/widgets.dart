@@ -75,6 +75,19 @@ class Bubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = SelectableText(message.text,
         style: TextStyle(height: 1.35, color: message.me ? Colors.black : null));
+    if (!message.me && message.text.startsWith('⚠')) {
+      final offline = message.text.contains('No internet');
+      return Container(
+        margin: const EdgeInsets.symmetric(vertical: 5),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: const Color(0xFFFFD9D9), borderRadius: BorderRadius.circular(18)),
+        child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(offline ? Icons.wifi_off : Icons.error_outline, color: const Color(0xFFB3261E)),
+          const SizedBox(width: 10),
+          Flexible(child: SelectableText(message.text.substring(2), style: const TextStyle(color: Color(0xFF7A1710)))),
+        ]),
+      );
+    }
     if (!message.me) return Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: text);
     return Align(
       alignment: Alignment.centerRight,

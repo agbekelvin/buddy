@@ -57,8 +57,12 @@ class MainActivity : FlutterActivity() {
                     result.success(ScreenReader.snapshot.ifEmpty { "No screen captured. Turn on screen reading in the menu, then tap the floating bubble over the screen." })
                     ScreenReader.snapshot = ""
                 }
-                "music_status" -> result.success(
-                    if (getSystemService(AudioManager::class.java).isMusicActive) "Audio is playing." else "Nothing is playing.")
+                "music_status" -> {
+                    val (kind, what) = MediaWatcher.now(this)
+                    result.success(if (kind == "none") "Nothing is playing." else "Playing $kind: $what")
+                }
+                "media" -> MediaWatcher.now(this).let { result.success(listOf(it.first, it.second)) }
+                "media_settings" -> result.success(open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), "Opened"))
                 "list_songs" -> result.success(songs())
                 "screen_settings" -> result.success(open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), "Opened"))
                 "storage" -> {

@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'package:flutter/cupertino.dart' show CupertinoSlidingSegmentedControl;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'emotion.dart';
+import 'home.dart';
 import 'screens.dart';
 import 'session.dart';
 import 'settings.dart';
@@ -18,17 +20,25 @@ class Home extends StatefulWidget {
 class _HomeState extends State<Home> {
   late final session = Session(widget.store);
   late final Timer ticker;
-  int tab = 0, focusLeft = 0, seconds = 0;
+  int tab = 2, focusLeft = 0, seconds = 0;
   bool music = false;
+  String media = 'none', playing = '';
 
   @override
   void initState() {
     super.initState();
     ticker = Timer.periodic(const Duration(seconds: 1), (_) async {
       if (++seconds % 3 == 0) {
-        final playing = await overlay.invokeMethod('music_status') == 'Audio is playing.';
+        final now = (await overlay.invokeMethod('media') as List).cast<String>();
         if (!mounted) return;
-        if (playing != music) setState(() => music = playing);
+        if (now[0] != media || now[1] != playing) {
+          setState(() {
+            media = now[0];
+            playing = now[1];
+            music = media == 'music';
+          });
+          if (media != 'none') session.feel(media == 'video' ? surprised : excited);
+        }
         if (!session.busy && DateTime.now().difference(session.lastActive).inSeconds > 60) {
           session.feel(sleepy);
         }
@@ -81,6 +91,53 @@ class _HomeState extends State<Home> {
     ]);
   }
 
+  Widget home() {
+    final s = widget.store;
+    final last = session.chat.messages.isEmpty ? null : session.chat.messages.last;
+    final status = session.busy
+        ? 'Thinking…'
+        : media == 'music'
+            ? '🎵 Listening with you  $playing'
+            : media == 'video'
+                ? '🎬 Watching with you  $playing'
+                : last == null || last.me
+                    ? 'Hey ${s.name}. Ask me anything.'
+                    : last.text;
+    Widget round(IconData icon, VoidCallback onTap) =>
+        Glass(child: IconButton(onPressed: onTap, icon: Icon(icon, color: Colors.white)));
+    return Column(children: [
+      Row(children: [round(Icons.close, () => SystemNavigator.pop())]),
+      Text(s.botName.toUpperCase(),
+          style: const TextStyle(fontSize: 34, letterSpacing: 14, color: Colors.white)),
+      Expanded(
+        child: Orb(
+          mood: session.mood,
+          active: session.busy || media != 'none',
+          child: Bounce(
+            onTap: () => session.feel(laughing),
+            onDoubleTap: () => session.feel(love),
+            child: Avatar(mood: session.mood, size: 120, music: music, cat: s.cat, tint: s.tint),
+          ),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.all(12),
+        child: status.startsWith('⚠')
+            ? Bubble(Message(status, false))
+            : Text(status,
+                maxLines: 4, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70)),
+      ),
+      Glass(child: Padding(padding: const EdgeInsets.all(6), child: InputBar(session: session, hint: 'Ask ${s.botName} anything…'))),
+      const SizedBox(height: 12),
+      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        round(Icons.settings_outlined, () => openSettings(false)),
+        round(Icons.fingerprint, () => overlay.invokeMethod('start')),
+        round(Icons.chat_bubble_outline, () => setState(() => tab = 0)),
+      ]),
+    ]);
+  }
+
   Widget tasks() {
     final todos = widget.store.todos;
     final clock = '${focusLeft ~/ 60}:${(focusLeft % 60).toString().padLeft(2, '0')}';
@@ -111,8 +168,8 @@ class _HomeState extends State<Home> {
 
   String query = '';
 
-  void openSettings() {
-    Navigator.pop(context);
+  void openSettings([bool fromDrawer = true]) {
+    if (fromDrawer) Navigator.pop(context);
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -169,7 +226,7 @@ class _HomeState extends State<Home> {
                   ),
               ]),
             ),
-            ListTile(leading: const Icon(Icons.settings), title: const Text('Settings'), onTap: openSettings),
+            ListTile(leading: const Icon(Icons.settings), title: const Text('Settings'), onTap: () => openSettings()),
           ]),
         ),
       ),
@@ -178,6 +235,17 @@ class _HomeState extends State<Home> {
 
   @override
   Widget build(BuildContext context) {
+    if (tab == 2) {
+      return Scaffold(
+        backgroundColor: Colors.black,
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: ListenableBuilder(listenable: session, builder: (_, __) => home()),
+          ),
+        ),
+      );
+    }
     return Scaffold(
       drawer: drawer(),
       body: SafeArea(
@@ -204,18 +272,14 @@ class _HomeState extends State<Home> {
               ),
               Expanded(
                 child: Center(
-                  child: SegmentedButton<int>(
-                    showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment(value: 0, label: Text('Chat')),
-                      ButtonSegment(value: 1, label: Text('Tasks')),
-                    ],
-                    selected: {tab},
-                    onSelectionChanged: (v) => setState(() => tab = v.first),
+                  child: CupertinoSlidingSegmentedControl<int>(
+                    groupValue: tab,
+                    children: const {0: Text('Chat'), 1: Text('Tasks')},
+                    onValueChanged: (v) => setState(() => tab = v ?? 0),
                   ),
                 ),
               ),
-              IconButton.filledTonal(onPressed: () => SystemNavigator.pop(), icon: const Icon(Icons.close)),
+              IconButton.filledTonal(onPressed: () => setState(() => tab = 2), icon: const Icon(Icons.close)),
             ]),
             Align(
               alignment: Alignment.centerLeft,

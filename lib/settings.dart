@@ -51,6 +51,7 @@ class Settings extends StatelessWidget {
         action(Icons.cancel_outlined, 'Turn off floating bubble', 'stop'),
         action(Icons.screen_search_desktop_outlined, 'Screen reading', 'screen_settings'),
         action(Icons.library_music_outlined, 'Allow music files', 'storage'),
+        action(Icons.movie_outlined, 'Detect music and movies (notification access)', 'media_settings'),
         SwitchListTile(
           title: const Text('Use Groq instead of Claude'),
           value: store.useGroq,
