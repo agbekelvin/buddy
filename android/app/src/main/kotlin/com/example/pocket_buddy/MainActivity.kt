@@ -86,6 +86,7 @@ class MainActivity : FlutterActivity() {
                     result.success(if (kind == "none") "Nothing is playing." else "Playing $kind: $what")
                 }
                 "media" -> MediaWatcher.now(this).let { result.success(listOf(it.first, it.second)) }
+                "files_dir" -> result.success(filesDir.absolutePath)
                 "pick_file" -> {
                     picking?.success(null)
                     picking = result

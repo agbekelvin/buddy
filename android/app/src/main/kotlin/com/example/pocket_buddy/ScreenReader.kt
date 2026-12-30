@@ -3,6 +3,7 @@ package com.example.pocket_buddy
 import android.accessibilityservice.AccessibilityService
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 
 class ScreenReader : AccessibilityService() {
     companion object {
@@ -23,9 +24,15 @@ class ScreenReader : AccessibilityService() {
             (n.text ?: n.contentDescription)?.let { out.appendLine(it) }
             for (i in 0 until n.childCount) walk(n.getChild(i))
         }
-        // Skip Buddy's own windows so the app underneath is read.
-        val root = windows.mapNotNull { it.root }.firstOrNull { it.packageName?.toString() != packageName } ?: rootInActiveWindow
-        if (root?.packageName?.toString() != packageName) walk(root)
-        if (out.isNotEmpty()) snapshot = out.toString()
+        // Read app windows only, not the status bar, notifications or Buddy itself.
+        fun wanted(n: AccessibilityNodeInfo): Boolean {
+            val name = n.packageName?.toString()
+            return name != packageName && name != "com.android.systemui"
+        }
+        var roots = windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+            .mapNotNull { it.root }.filter { wanted(it) }
+        if (roots.isEmpty()) roots = listOfNotNull(rootInActiveWindow?.takeIf { wanted(it) })
+        roots.take(2).forEach { walk(it) }
+        snapshot = out.toString()
     }
 }
