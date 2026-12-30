@@ -12,8 +12,8 @@ ThemeData theme(Brightness b) {
     colorScheme: ColorScheme.fromSeed(seedColor: accent, brightness: b).copyWith(
         primary: accent,
         onPrimary: Colors.white,
-        surface: dark ? const Color(0xFF121429) : const Color(0xFFEEF0FB),
-        surfaceContainer: dark ? const Color(0xFF23264A) : Colors.white),
+        surface: dark ? Colors.black : const Color(0xFFF2F2F7),
+        surfaceContainer: dark ? const Color(0xFF1C1C1E) : Colors.white),
   );
 }
 

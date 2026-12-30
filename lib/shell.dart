@@ -46,52 +46,24 @@ class _HomeState extends State<Home> {
     super.dispose();
   }
 
-  Widget buddy() {
-    final s = widget.store;
-    final last = session.chat.messages.isEmpty ? null : session.chat.messages.last;
-    return Column(children: [
-      Expanded(
-        child: Center(
-          child: SingleChildScrollView(
-            child: Column(children: [
-              GestureDetector(
-                onTap: () => session.feel(excited),
-                onDoubleTap: () => session.feel(love),
-                child: Avatar(mood: session.mood, music: music, cat: s.cat, tint: s.tint),
-              ),
-              const SizedBox(height: 24),
-              Text(s.botName, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(
-                    session.busy ? 'Thinking…' : last == null || last.me ? 'Hey ${s.name}! What’s new?' : last.text,
-                    textAlign: TextAlign.center, maxLines: 8, overflow: TextOverflow.ellipsis),
-              ),
-            ]),
-          ),
-        ),
-      ),
-      InputBar(session: session),
-    ]);
-  }
-
   Widget chat() {
+    final s = widget.store;
     final list = [...session.chat.messages, if (session.busy) Message('Thinking…', false)];
     return Column(children: [
-      Row(children: [
-        Avatar(mood: session.mood, size: 44, cat: widget.store.cat, tint: widget.store.tint, music: music),
-        const Spacer(),
-        PopupMenuButton<Chat>(
-          icon: const Icon(Icons.history),
-          onSelected: session.open,
-          itemBuilder: (_) => [for (final c in widget.store.chats.take(20)) PopupMenuItem(value: c, child: Text(c.title))],
-        ),
-        IconButton(onPressed: () => session.open(), icon: const Icon(Icons.add_comment_outlined)),
-      ]),
-      Expanded(
-        child: ListView.builder(reverse: true, itemCount: list.length, itemBuilder: (_, i) => Bubble(list[list.length - 1 - i])),
+      GestureDetector(
+        onTap: () => session.feel(excited),
+        onDoubleTap: () => session.feel(love),
+        child: Avatar(mood: session.mood, size: list.isEmpty ? 170 : 72, music: music, cat: s.cat, tint: s.tint),
       ),
-      InputBar(session: session),
+      Expanded(
+        child: list.isEmpty
+            ? Center(child: Text('Hey ${s.name}! What’s new?', style: const TextStyle(fontSize: 22)))
+            : ListView.builder(reverse: true, itemCount: list.length, itemBuilder: (_, i) => Bubble(list[list.length - 1 - i])),
+      ),
+      Row(children: [
+        Expanded(child: InputBar(session: session)),
+        IconButton.filledTonal(onPressed: () => session.open(), icon: const Icon(Icons.edit_outlined)),
+      ]),
     ]);
   }
 
@@ -123,35 +95,113 @@ class _HomeState extends State<Home> {
     ]);
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Backdrop(
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: ListenableBuilder(
-              listenable: session,
-              builder: (_, __) => [
-                buddy,
-                chat,
-                tasks,
-                () => Settings(store: widget.store, changed: () => setState(() {})),
-              ][tab](),
+  String query = '';
+
+  void openSettings() {
+    Navigator.pop(context);
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          appBar: AppBar(),
+          body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: StatefulBuilder(
+              builder: (_, redraw) => Settings(
+                store: widget.store,
+                changed: () {
+                  redraw(() {});
+                  setState(() {});
+                },
+              ),
             ),
           ),
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        height: 64,
-        selectedIndex: tab,
-        onDestinationSelected: (i) => setState(() => tab = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.face_outlined), selectedIcon: Icon(Icons.face), label: 'Buddy'),
-          NavigationDestination(icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat_bubble), label: 'Chat'),
-          NavigationDestination(icon: Icon(Icons.check_circle_outline), selectedIcon: Icon(Icons.check_circle), label: 'Tasks'),
-          NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings), label: 'Settings'),
-        ],
+    );
+  }
+
+  Widget drawer() {
+    return Drawer(
+      child: SafeArea(
+        child: StatefulBuilder(
+          builder: (context, redraw) => Column(children: [
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: TextField(
+                onChanged: (v) => redraw(() => query = v),
+                decoration: InputDecoration(
+                    hintText: 'Search',
+                    prefixIcon: const Icon(Icons.search),
+                    isDense: true,
+                    filled: true,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide.none)),
+              ),
+            ),
+            Expanded(
+              child: ListView(children: [
+                for (final c in widget.store.chats
+                    .where((c) => c.messages.any((m) => m.text.toLowerCase().contains(query.toLowerCase())))
+                    .take(20))
+                  ListTile(
+                    leading: const Icon(Icons.chat_bubble_outline),
+                    title: Text(c.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    selected: c.id == session.chat.id,
+                    onTap: () {
+                      session.open(c);
+                      setState(() => tab = 0);
+                      Navigator.pop(context);
+                    },
+                  ),
+              ]),
+            ),
+            ListTile(leading: const Icon(Icons.settings), title: const Text('Settings'), onTap: openSettings),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      drawer: drawer(),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(children: [
+            Row(children: [
+              Builder(
+                builder: (c) => IconButton.filledTonal(
+                    onPressed: () => Scaffold.of(c).openDrawer(), icon: const Icon(Icons.view_sidebar_outlined)),
+              ),
+              Expanded(
+                child: Center(
+                  child: SegmentedButton<int>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(value: 0, label: Text('Chat')),
+                      ButtonSegment(value: 1, label: Text('Tasks')),
+                    ],
+                    selected: {tab},
+                    onSelectionChanged: (v) => setState(() => tab = v.first),
+                  ),
+                ),
+              ),
+              IconButton.filledTonal(
+                  onPressed: () => overlay.invokeMethod('start'), icon: const Icon(Icons.bubble_chart_outlined)),
+            ]),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(tab == 0 ? widget.store.botName : 'Tasks',
+                    style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w700)),
+              ),
+            ),
+            Expanded(child: ListenableBuilder(listenable: session, builder: (_, __) => tab == 0 ? chat() : tasks())),
+          ]),
+        ),
       ),
     );
   }
