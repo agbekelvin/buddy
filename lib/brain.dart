@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'runner.dart';
 import 'store.dart';
 
 /// Simple commands that work without the internet. Returns null for anything else.
@@ -45,7 +47,25 @@ final _tools = [
   _tool('read_screen', 'Text of the screen the user was on when they tapped the bubble.'),
   _tool('music_status', 'What music or video is playing right now, with its title if allowed.'),
   _tool('list_songs', 'Titles of music files on the phone.'),
+  _tool('run_code', 'Run python or javascript and get the printed output. Use it to test code or calculate.',
+      {'language': 'string', 'code': 'string'}),
 ];
+
+/// What Buddy is doing right now, and the code it has run for the current reply.
+final activity = ValueNotifier<String>('Thinking…');
+final runLog = StringBuffer();
+
+Future<Object?> _act(String name, dynamic args) async {
+  if (name != 'run_code') return _phone.invokeMethod(name, args);
+  final language = args['language'] as String;
+  final code = args['code'] as String;
+  final shown = '```$language\n$code\n```';
+  activity.value = 'Running code…\n$shown';
+  final output = await runCode(language, code);
+  runLog.write('$shown\n```terminal\n$output\n```\n');
+  activity.value = 'Reading the output…\n$shown\n```terminal\n$output\n```';
+  return output;
+}
 
 Future<String> askAI(String key, List<Message> history) async {
   if (key.startsWith('gsk_')) return askGroq(key, history);
@@ -88,7 +108,7 @@ Future<String> askAI(String key, List<Message> history) async {
       if (stop == 'tool_use') {
         final results = <Map<String, dynamic>>[];
         for (final b in content.where((b) => b['type'] == 'tool_use')) {
-          final out = await _phone.invokeMethod(b['name'] as String, b['input']);
+          final out = await _act(b['name'] as String, b['input']);
           results.add({'type': 'tool_result', 'tool_use_id': b['id'], 'content': '$out'});
         }
         messages.add({'role': 'user', 'content': results});
@@ -144,7 +164,7 @@ Future<String> askGroq(String key, List<Message> history) async {
       messages.add({'role': 'assistant', 'content': reply['content'], 'tool_calls': calls});
       for (final c in calls) {
         final args = jsonDecode(c['function']['arguments'] as String? ?? '{}');
-        final out = await _phone.invokeMethod(c['function']['name'] as String, args);
+        final out = await _act(c['function']['name'] as String, args);
         messages.add({'role': 'tool', 'tool_call_id': c['id'], 'content': '$out'});
       }
     }

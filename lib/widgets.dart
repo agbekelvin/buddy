@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'home.dart';
 import 'session.dart';
 import 'store.dart';
 
@@ -29,6 +31,12 @@ class InputBar extends StatefulWidget {
 
 class _InputBarState extends State<InputBar> {
   final input = TextEditingController();
+  String? file;
+
+  Future<void> attach() async {
+    final picked = await const MethodChannel('buddy/overlay').invokeMethod<String>('pick_file');
+    if (mounted && picked != null) setState(() => file = picked);
+  }
 
   @override
   void dispose() {
@@ -38,43 +46,52 @@ class _InputBarState extends State<InputBar> {
 
   void send() {
     if (widget.session.busy) return;
-    widget.session.send(input.text);
+    final typed = input.text.trim();
+    widget.session.send(file == null ? typed : '${typed.isEmpty ? 'Explain this file.' : typed}\n$file');
     input.clear();
+    setState(() => file = null);
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-      Expanded(
-        child: TextField(
-          controller: input,
-          minLines: 1,
-          maxLines: 4,
-          decoration: InputDecoration(
-            hintText: widget.hint,
-            isDense: true,
-            filled: true,
-            fillColor: colors.surfaceContainer,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(20), borderSide: BorderSide.none),
+    return Glass(
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          IconButton(onPressed: attach, icon: Icon(file == null ? Icons.add : Icons.attach_file, color: Colors.white70)),
+          Expanded(
+            child: TextField(
+              controller: input,
+              minLines: 1,
+              maxLines: 4,
+              style: const TextStyle(color: Colors.white),
+              decoration: InputDecoration(
+                  hintText: widget.hint,
+                  hintStyle: const TextStyle(color: Colors.white38),
+                  isDense: true,
+                  filled: false,
+                  border: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 14)),
+            ),
           ),
-        ),
+          IconButton(
+              onPressed: send,
+              style: IconButton.styleFrom(backgroundColor: Colors.white12),
+              icon: const Icon(Icons.send_outlined, color: Colors.white)),
+        ]),
       ),
-      const SizedBox(width: 6),
-      IconButton.filled(onPressed: send, iconSize: 18, icon: const Icon(Icons.arrow_upward)),
-    ]);
+    );
   }
 }
 
 class Bubble extends StatelessWidget {
-  const Bubble(this.message, {super.key});
+  const Bubble(this.message, {super.key, this.onRun});
+  final void Function(String code, String language)? onRun;
   final Message message;
   @override
   Widget build(BuildContext context) {
     final text = SelectableText(message.text,
-        style: TextStyle(height: 1.35, color: message.me ? Colors.black : null));
+        style: TextStyle(height: 1.35, color: message.me ? Colors.white : null));
     if (!message.me && message.text.startsWith('⚠')) {
       final offline = message.text.contains('No internet');
       return Container(
@@ -88,17 +105,51 @@ class Bubble extends StatelessWidget {
         ]),
       );
     }
-    if (!message.me) return Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: text);
+    if (!message.me) {
+      // Odd pieces between ``` fences are code.
+      final parts = message.text.split('```');
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (var i = 0; i < parts.length; i++)
+            if (i.isOdd) codeCard(parts[i]) else if (parts[i].trim().isNotEmpty) SelectableText(parts[i].trim(), style: const TextStyle(height: 1.35)),
+        ]),
+      );
+    }
     return Align(
       alignment: Alignment.centerRight,
       child: Container(
         margin: const EdgeInsets.only(left: 48, top: 3, bottom: 3),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.primary,
+            color: const Color(0xFF0B1670),
             borderRadius: BorderRadius.circular(22).copyWith(bottomRight: const Radius.circular(6))),
         child: text,
       ),
+    );
+  }
+
+  Widget codeCard(String raw) {
+    final cut = raw.indexOf('\n');
+    final language = cut > 0 ? raw.substring(0, cut).trim() : '';
+    final code = raw.substring(cut + 1).trimRight();
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      decoration: BoxDecoration(color: language == 'terminal' ? Colors.black : const Color(0xFF2B2B2D), border: Border.all(color: Colors.white12), borderRadius: BorderRadius.circular(18)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const SizedBox(width: 14),
+          Expanded(child: Text(language.isEmpty ? 'code' : language, style: const TextStyle(color: Colors.white70))),
+          IconButton(iconSize: 18, onPressed: () => Clipboard.setData(ClipboardData(text: code)), icon: const Icon(Icons.copy, color: Colors.white)),
+          if (onRun != null && language != 'terminal')
+            IconButton(iconSize: 20, onPressed: () => onRun!(code, language), icon: const Icon(Icons.play_arrow, color: Colors.white)),
+        ]),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+          child: SelectableText(code, style: TextStyle(fontFamily: 'monospace', fontSize: 12.5, color: language == 'terminal' ? const Color(0xFF6CFF8F) : const Color(0xFFD7E3FF))),
+        ),
+      ]),
     );
   }
 }

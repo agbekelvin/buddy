@@ -5,6 +5,7 @@ import 'store.dart';
 
 class Session extends ChangeNotifier {
   Session(this.store) {
+    activity.addListener(notifyListeners);
     chat = store.chats.isEmpty ? _blank() : store.chats.first;
   }
   final Store store;
@@ -12,6 +13,12 @@ class Session extends ChangeNotifier {
   bool busy = false;
   Mood mood = happy;
   DateTime lastActive = DateTime.now();
+
+  @override
+  void dispose() {
+    activity.removeListener(notifyListeners);
+    super.dispose();
+  }
 
   void feel(Mood m) {
     if (m != sleepy) lastActive = DateTime.now();
@@ -38,6 +45,8 @@ class Session extends ChangeNotifier {
     store.chats.remove(current);
     store.chats.insert(0, current);
     notifyListeners();
+    runLog.clear();
+    activity.value = 'Thinking…';
     var reply = offlineReply(text, store.todos);
     reply ??= store.apiKey.isEmpty
         ? 'Add your API key in Settings to chat with AI.'
@@ -51,6 +60,8 @@ class Session extends ChangeNotifier {
       reply = reply.substring(tag.end);
     }
     lastActive = DateTime.now();
+    // Keep the code and terminal output above the answer.
+    if (runLog.isNotEmpty && !reply.startsWith('⚠')) reply = '$runLog$reply';
     current.messages.add(Message(reply, false));
     await store.save();
     busy = false;

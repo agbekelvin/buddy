@@ -13,6 +13,30 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private var picking: MethodChannel.Result? = null
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != 9) return
+        val text = try {
+            data?.data?.let { uri ->
+                contentResolver.openInputStream(uri)?.bufferedReader()?.use { reader ->
+                    val buffer = CharArray(20000)
+                    var size = 0
+                    while (size < buffer.size) {
+                        val n = reader.read(buffer, size, buffer.size - size)
+                        if (n < 0) break
+                        size += n
+                    }
+                    "```file\n" + String(buffer, 0, size) + "\n```"
+                }
+            }
+        } catch (e: Exception) { null }
+        picking?.success(text)
+        picking = null
+    }
+
     private fun prefs() = getSharedPreferences("overlay", MODE_PRIVATE)
 
     // Hide the bubble inside the app, float it when the user leaves.
@@ -62,6 +86,12 @@ class MainActivity : FlutterActivity() {
                     result.success(if (kind == "none") "Nothing is playing." else "Playing $kind: $what")
                 }
                 "media" -> MediaWatcher.now(this).let { result.success(listOf(it.first, it.second)) }
+                "pick_file" -> {
+                    picking?.success(null)
+                    picking = result
+                    startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 9)
+                }
                 "media_settings" -> result.success(open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), "Opened"))
                 "list_songs" -> result.success(songs())
                 "screen_settings" -> result.success(open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), "Opened"))

@@ -131,7 +131,7 @@ class OverlayService : Service() {
         val side = if (right) Gravity.END else Gravity.START
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = side }
         val answer = TextView(this).apply {
-            text = "Sup?"; setTextColor(Color.WHITE); textSize = 15f; maxLines = 10
+            text = "Sup?"; setTextColor(Color.WHITE); textSize = 15f; maxLines = 16
             setPadding(dp(16), dp(10), dp(16), dp(10)); background = pill(0xFF1B1C20.toInt(), 20)
         }
         val row = LinearLayout(this).apply {
@@ -156,6 +156,18 @@ class OverlayService : Service() {
         row.addView(send, LinearLayout.LayoutParams(dp(40), dp(40)))
         card.addView(answer, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = dp(8) })
         card.addView(row, LinearLayout.LayoutParams(-1, -2))
+        val look = TextView(this).apply {
+            text = "👁 Read my screen"; setTextColor(Color.WHITE); textSize = 13f
+            setPadding(dp(14), dp(8), dp(14), dp(8)); background = pill(0xFF1B1C20.toInt(), 18)
+            setOnClickListener {
+                val reader = ScreenReader.instance
+                reader?.capture()
+                if (reader == null) answer.text = "Screen reading is off. Turn it on in Settings → Accessibility → Pocket Buddy."
+                else if (ScreenReader.snapshot.isBlank()) answer.text = "I found no readable text on this screen."
+                else ask("Tell me briefly what is on this screen.", answer)
+            }
+        }
+        card.addView(look, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8) })
         card.setOnTouchListener { _, e -> if (e.action == MotionEvent.ACTION_OUTSIDE) closeBox(); false }
         val lp = WindowManager.LayoutParams(dp(270), WindowManager.LayoutParams.WRAP_CONTENT,
             if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -257,6 +269,21 @@ class OverlayService : Service() {
         box = panel
     }
 
+    // Shows ``` fenced code in a monospace block.
+    private fun styled(reply: String): CharSequence {
+        val out = android.text.SpannableStringBuilder()
+        reply.split("```").forEachIndexed { i, part ->
+            val start = out.length
+            if (i % 2 == 0) out.append(part) else {
+                out.append(part.substringAfter('\n'))
+                out.setSpan(android.text.style.TypefaceSpan("monospace"), start, out.length, 0)
+                out.setSpan(android.text.style.BackgroundColorSpan(0xFF2B2B2D.toInt()), start, out.length, 0)
+                out.setSpan(android.text.style.ForegroundColorSpan(0xFFD7E3FF.toInt()), start, out.length, 0)
+            }
+        }
+        return out
+    }
+
     private fun ask(question: String, answer: TextView) {
         val prefs = getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
         val groq = prefs.getBoolean("flutter.useGroq", false)
@@ -318,7 +345,7 @@ class OverlayService : Service() {
             } catch (e: java.net.UnknownHostException) { "⚠ No internet connection\n${e.message}" }
             catch (e: Exception) { "⚠ Something went wrong\n${e.javaClass.simpleName}: ${e.message}" }
             main.post {
-                pulse.cancel(); answer.alpha = 1f; answer.text = reply; bubble?.mood = if (ok) mood else "sad"
+                pulse.cancel(); answer.alpha = 1f; answer.text = styled(reply); bubble?.mood = if (ok) mood else "sad"
                 if (!ok) {
                     answer.background = GradientDrawable().apply { setColor(0xFFFFD9D9.toInt()); cornerRadius = dp(18).toFloat() }
                     answer.setTextColor(0xFF7A1710.toInt())
