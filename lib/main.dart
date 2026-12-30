@@ -8,7 +8,6 @@ ThemeData theme(Brightness b) {
   final dark = b == Brightness.dark;
   return ThemeData(
     brightness: b,
-    pageTransitionsTheme: const PageTransitionsTheme(builders: {TargetPlatform.android: CupertinoPageTransitionsBuilder()}),
     fontFamily: 'Nunito',
     colorScheme: ColorScheme.fromSeed(seedColor: accent, brightness: b).copyWith(
         primary: accent,
