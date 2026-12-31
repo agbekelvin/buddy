@@ -80,6 +80,7 @@ class Settings extends StatelessWidget {
           action(Icons.screen_search_desktop_outlined, 'Screen reading', 'screen_settings'),
           action(Icons.movie_outlined, 'Music and movie detection', 'media_settings'),
           action(Icons.library_music_outlined, 'Music files', 'storage'),
+          action(Icons.folder_open, 'All files (terminal can use /sdcard)', 'all_files'),
         ]),
         const SizedBox(height: 24),
       ]);

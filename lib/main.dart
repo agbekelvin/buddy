@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'brain.dart';
 import 'screens.dart';
 import 'store.dart';
 
@@ -22,6 +23,7 @@ Future<void> main() async {
   final store = await Store.load();
   runApp(MaterialApp(
     title: 'Pocket Buddy',
+    navigatorKey: navigator,
     debugShowCheckedModeBanner: false,
     theme: theme(Brightness.light),
     darkTheme: theme(Brightness.dark),

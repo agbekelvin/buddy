@@ -132,7 +132,7 @@ class OverlayService : Service() {
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = side }
         val answer = TextView(this).apply {
             text = "Sup?"; setTextColor(Color.WHITE); textSize = 15f; maxLines = 16
-            setPadding(dp(16), dp(10), dp(16), dp(10)); background = pill(0xFF1B1C20.toInt(), 20)
+            setPadding(dp(12), dp(6), dp(12), dp(6)); background = pill(0xFF1B1C20.toInt(), 20)
         }
         val row = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(4), dp(4), dp(4))
@@ -152,8 +152,8 @@ class OverlayService : Service() {
         }
         send.setOnClickListener { submit() }
         input.setOnEditorActionListener { _, _, _ -> submit(); true }
-        row.addView(input, LinearLayout.LayoutParams(0, dp(44), 1f))
-        row.addView(send, LinearLayout.LayoutParams(dp(40), dp(40)))
+        row.addView(input, LinearLayout.LayoutParams(0, dp(36), 1f))
+        row.addView(send, LinearLayout.LayoutParams(dp(32), dp(32)))
         card.addView(answer, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = dp(8) })
         card.addView(row, LinearLayout.LayoutParams(-1, -2))
         val look = TextView(this).apply {
@@ -292,6 +292,12 @@ class OverlayService : Service() {
         val normal = answer.tag as? Pair<*, *> ?: (answer.background to answer.currentTextColor).also { answer.tag = it }
         answer.background = normal.first as android.graphics.drawable.Drawable?
         answer.setTextColor(normal.second as Int)
+        if (Regex("terminal|alarm|whatsapp|\\brun\\b|(create|make|delete).*(file|folder|project)", RegexOption.IGNORE_CASE).containsMatchIn(question)) {
+            closeBox()
+            startActivity(Intent(this, MainActivity::class.java).putExtra("ask", question)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            return
+        }
         answer.text = "●  ●  ●"
         val pulse = ObjectAnimator.ofFloat(answer, "alpha", 1f, .35f).apply {
             duration = 450; repeatCount = ValueAnimator.INFINITE; repeatMode = ValueAnimator.REVERSE; start()

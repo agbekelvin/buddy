@@ -29,6 +29,12 @@ class _HomeState extends State<Home> {
   void initState() {
     super.initState();
     ticker = Timer.periodic(const Duration(seconds: 3), (_) async {
+      // Requests handed over by the floating bubble.
+      final ask = await overlay.invokeMethod<String>('take_ask');
+      if (ask != null && mounted) {
+        setState(() => tab = 2);
+        session.send(ask);
+      }
       final now = (await overlay.invokeMethod('media') as List).cast<String>();
       if (!mounted) return;
       if (now[0] != media || now[1] != playing) {

@@ -56,9 +56,9 @@ class _InputBarState extends State<InputBar> {
   Widget build(BuildContext context) {
     return Glass(
       child: Padding(
-        padding: const EdgeInsets.all(4),
+        padding: const EdgeInsets.symmetric(horizontal: 2),
         child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          IconButton(onPressed: attach, icon: Icon(file == null ? Icons.add : Icons.attach_file, color: Colors.white70)),
+          IconButton(visualDensity: VisualDensity.compact, onPressed: attach, icon: Icon(file == null ? Icons.add : Icons.attach_file, color: Colors.white70)),
           Expanded(
             child: TextField(
               controller: input,
@@ -71,11 +71,13 @@ class _InputBarState extends State<InputBar> {
                   isDense: true,
                   filled: false,
                   border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 14)),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 8)),
             ),
           ),
           IconButton(
               onPressed: send,
+              visualDensity: VisualDensity.compact,
+              iconSize: 18,
               style: IconButton.styleFrom(backgroundColor: Colors.white12),
               icon: const Icon(Icons.send_outlined, color: Colors.white)),
         ]),
@@ -91,7 +93,7 @@ class Bubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = SelectableText(message.text,
-        style: TextStyle(height: 1.35, color: message.me ? Colors.white : null));
+        style: TextStyle(fontSize: 14, height: 1.3, color: message.me ? Colors.white : null));
     if (!message.me && message.text.startsWith('⚠')) {
       final offline = message.text.contains('No internet');
       return Container(
@@ -120,7 +122,7 @@ class Bubble extends StatelessWidget {
       alignment: Alignment.centerRight,
       child: Container(
         margin: const EdgeInsets.only(left: 48, top: 3, bottom: 3),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
         decoration: BoxDecoration(
             color: const Color(0xFF0B1670),
             borderRadius: BorderRadius.circular(22).copyWith(bottomRight: const Radius.circular(6))),

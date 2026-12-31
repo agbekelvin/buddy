@@ -9,7 +9,9 @@ import 'runner.dart';
 class Shell {
   static String? cwd;
 
-  static Future<String> run(String command) async {
+  static Process? running;
+
+  static Future<String> run(String command, {void Function(String)? onOutput}) async {
     if (cwd == null) {
       final files = await const MethodChannel('buddy/overlay').invokeMethod<String>('files_dir');
       cwd = (await Directory('$files/projects').create(recursive: true)).path;
@@ -20,19 +22,25 @@ class Shell {
       final file = File('$cwd/${py.group(1)}');
       return await file.exists() ? runCode('python', await file.readAsString()) : 'No such file: ${py.group(1)}';
     }
-    final process = await Process.start('/system/bin/sh', ['-c', 'cd "$cwd"\n$command\necho "__CWD__\$(pwd)"']);
-    final killer = Timer(const Duration(seconds: 30), process.kill);
-    const decoder = Utf8Decoder(allowMalformed: true);
-    final both = await Future.wait([process.stdout.transform(decoder).join(), process.stderr.transform(decoder).join()]);
+    final process = await Process.start('/system/bin/sh', ['-c', 'cd "$cwd"\n$command\necho "__CWD__\$(pwd)"'],
+        environment: {'HOME': cwd!});
+    running = process;
+    final killer = Timer(const Duration(seconds: 120), process.kill);
+    var out = '';
+    Future<void> collect(Stream<List<int>> stream) => stream.transform(const Utf8Decoder(allowMalformed: true)).forEach((chunk) {
+          out += chunk;
+          if (out.length > 8000) out = out.substring(out.length - 6000);
+          onOutput?.call(out.split('__CWD__').first);
+        });
+    await Future.wait([collect(process.stdout), collect(process.stderr)]);
     killer.cancel();
-    var out = both[0];
+    running = null;
     final mark = out.lastIndexOf('__CWD__');
     if (mark >= 0) {
-      cwd = out.substring(mark + 7).trim();
+      cwd = out.substring(mark + 7).split('\n').first.trim();
       out = out.substring(0, mark);
     }
-    final all = '$out${both[1]}'.trimRight();
-    return all.length > 6000 ? all.substring(all.length - 6000) : all;
+    return out.trimRight();
   }
 }
 
@@ -55,13 +63,15 @@ class _TerminalScreenState extends State<TerminalScreen> {
       busy = true;
       lines.add('\$ $command');
     });
-    String out;
+    lines.add('');
+    final at = lines.length - 1;
     try {
-      out = await Shell.run(command);
+      lines[at] = await Shell.run(command, onOutput: (text) {
+        if (mounted) setState(() => lines[at] = text);
+      });
     } catch (e) {
-      out = '$e';
+      lines[at] = '$e';
     }
-    lines.add(out);
     if (mounted) setState(() => busy = false);
   }
 
@@ -70,7 +80,14 @@ class _TerminalScreenState extends State<TerminalScreen> {
     const mono = TextStyle(fontFamily: 'monospace', fontSize: 13, color: Color(0xFF6CFF8F));
     return Scaffold(
       backgroundColor: Colors.black,
-      appBar: AppBar(backgroundColor: Colors.black, title: const Text('Terminal')),
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        title: Text(Shell.cwd?.split('/').last ?? 'Terminal'),
+        actions: [
+          if (busy) IconButton(onPressed: () => Shell.running?.kill(), icon: const Icon(Icons.stop)),
+          IconButton(onPressed: busy ? null : () => setState(lines.clear), icon: const Icon(Icons.delete_sweep_outlined)),
+        ],
+      ),
       body: SafeArea(
         child: Column(children: [
           Expanded(
@@ -82,6 +99,18 @@ class _TerminalScreenState extends State<TerminalScreen> {
             ),
           ),
           if (busy) const LinearProgressIndicator(minHeight: 2),
+          SizedBox(
+            height: 40,
+            child: ListView(scrollDirection: Axis.horizontal, children: [
+              for (final key in ['ls', 'cd ', 'cd ..', 'mkdir ', 'cat ', 'echo ', 'python ', '/', '>', '-', '"'])
+                TextButton(
+                    onPressed: () {
+                      input.text += key;
+                      input.selection = TextSelection.collapsed(offset: input.text.length);
+                    },
+                    child: Text(key.trim(), style: mono)),
+            ]),
+          ),
           Padding(
             padding: const EdgeInsets.all(8),
             child: TextField(

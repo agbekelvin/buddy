@@ -13,6 +13,11 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+    }
+
     private var picking: MethodChannel.Result? = null
 
     @Suppress("DEPRECATION")
@@ -86,6 +91,16 @@ class MainActivity : FlutterActivity() {
                     result.success(if (kind == "none") "Nothing is playing." else "Playing $kind: $what")
                 }
                 "media" -> MediaWatcher.now(this).let { result.success(listOf(it.first, it.second)) }
+                "take_ask" -> {
+                    result.success(intent.getStringExtra("ask"))
+                    intent.removeExtra("ask")
+                }
+                "all_files" -> if (Build.VERSION.SDK_INT >= 30) result.success(open(
+                    Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")), "Opened"))
+                else {
+                    requestPermissions(arrayOf("android.permission.WRITE_EXTERNAL_STORAGE"), 8)
+                    result.success("Asked")
+                }
                 "files_dir" -> result.success(filesDir.absolutePath)
                 "pick_file" -> {
                     picking?.success(null)
