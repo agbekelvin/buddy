@@ -1,6 +1,11 @@
 package com.example.pocket_buddy
 
+import android.content.ContentValues
 import android.content.Intent
+import android.os.Environment
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.provider.AlarmClock
@@ -17,6 +22,29 @@ class MainActivity : FlutterActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
     }
+
+    private fun saveDownload(source: File): String = try {
+        val file = source.canonicalFile
+        val root = File(filesDir, "projects").canonicalPath
+        if (!file.exists() || !(file.path == root || file.path.startsWith("$root/"))) "Not found in projects."
+        else {
+            val name = if (file.isDirectory) "${file.name}.zip" else file.name
+            val out = if (Build.VERSION.SDK_INT >= 29) {
+                val values = ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, name) }
+                contentResolver.openOutputStream(contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)!!)!!
+            } else File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), name).outputStream()
+            out.use { stream ->
+                if (file.isDirectory) ZipOutputStream(stream).use { zip ->
+                    file.walkTopDown().filter { it.isFile }.forEach {
+                        zip.putNextEntry(ZipEntry(it.relativeTo(file).path))
+                        it.inputStream().use { input -> input.copyTo(zip) }
+                        zip.closeEntry()
+                    }
+                } else file.inputStream().use { it.copyTo(stream) }
+            }
+            "Saved $name to Downloads"
+        }
+    } catch (e: Exception) { "Could not save: ${e.message}" }
 
     private var picking: MethodChannel.Result? = null
 
@@ -101,6 +129,7 @@ class MainActivity : FlutterActivity() {
                     requestPermissions(arrayOf("android.permission.WRITE_EXTERNAL_STORAGE"), 8)
                     result.success("Asked")
                 }
+                "save_download" -> result.success(saveDownload(File(call.argument<String>("path") ?: "")))
                 "files_dir" -> result.success(filesDir.absolutePath)
                 "pick_file" -> {
                     picking?.success(null)

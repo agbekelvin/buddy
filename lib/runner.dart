@@ -16,7 +16,7 @@ Future<String> runCode(String language, String code) async {
   final source = jsonEncode(code).replaceAll('<', '\\u003c');
   final python = language.toLowerCase().startsWith('py');
   final body = python
-      ? 'const py=await loadPyodide();py.setStdout({batched:add});py.setStderr({batched:add});await py.runPythonAsync($source);'
+      ? 'const py=await loadPyodide();py.setStdout({batched:add});py.setStderr({batched:add});await py.loadPackagesFromImports($source);await py.runPythonAsync($source);'
       : 'console.log=console.error=(...a)=>add(a.join(" "));const r=await (0,eval)($source);if(r!==undefined)add(String(r));';
   await web.loadHtmlString(
       '<meta http-equiv="Content-Security-Policy" content="default-src \'unsafe-inline\' \'unsafe-eval\' https://cdn.jsdelivr.net">'

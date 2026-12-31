@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'home.dart';
 import 'session.dart';
 import 'store.dart';
+import 'tool_ui.dart';
 
 class Backdrop extends StatelessWidget {
   const Backdrop({super.key, required this.child});
@@ -58,26 +59,25 @@ class _InputBarState extends State<InputBar> {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2),
         child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          IconButton(visualDensity: VisualDensity.compact, onPressed: attach, icon: Icon(file == null ? Icons.add : Icons.attach_file, color: Colors.white70)),
+          IconButton(onPressed: attach, icon: Icon(file == null ? Icons.add : Icons.attach_file, color: Colors.white70)),
           Expanded(
             child: TextField(
               controller: input,
               minLines: 1,
               maxLines: 4,
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(color: Colors.white, fontSize: 16.5),
               decoration: InputDecoration(
                   hintText: widget.hint,
                   hintStyle: const TextStyle(color: Colors.white38),
                   isDense: true,
                   filled: false,
                   border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 8)),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 14)),
             ),
           ),
           IconButton(
               onPressed: send,
-              visualDensity: VisualDensity.compact,
-              iconSize: 18,
+              iconSize: 22,
               style: IconButton.styleFrom(backgroundColor: Colors.white12),
               icon: const Icon(Icons.send_outlined, color: Colors.white)),
         ]),
@@ -90,66 +90,65 @@ class Bubble extends StatelessWidget {
   const Bubble(this.message, {super.key, this.onRun});
   final void Function(String code, String language)? onRun;
   final Message message;
+
   @override
   Widget build(BuildContext context) {
-    final text = SelectableText(message.text,
-        style: TextStyle(fontSize: 14, height: 1.3, color: message.me ? Colors.white : null));
-    if (!message.me && message.text.startsWith('⚠')) {
-      final offline = message.text.contains('No internet');
-      return Container(
-        margin: const EdgeInsets.symmetric(vertical: 5),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: const Color(0xFFFFD9D9), borderRadius: BorderRadius.circular(18)),
-        child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(offline ? Icons.wifi_off : Icons.error_outline, color: const Color(0xFFB3261E)),
-          const SizedBox(width: 10),
-          Flexible(child: SelectableText(message.text.substring(2), style: const TextStyle(color: Color(0xFF7A1710)))),
-        ]),
+    final body = message.text;
+    if (message.me) {
+      return Align(
+        alignment: Alignment.centerRight,
+        child: Container(
+          margin: const EdgeInsets.only(left: 48, top: 3, bottom: 3),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(
+              color: const Color(0xFF0B1670),
+              borderRadius: BorderRadius.circular(22).copyWith(bottomRight: const Radius.circular(6))),
+          child: SelectableText(body, style: const TextStyle(fontSize: 16.5, height: 1.4, color: Colors.white)),
+        ),
       );
     }
-    if (!message.me) {
-      // Odd pieces between ``` fences are code.
-      final parts = message.text.split('```');
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          for (var i = 0; i < parts.length; i++)
-            if (i.isOdd) codeCard(parts[i]) else if (parts[i].trim().isNotEmpty) SelectableText(parts[i].trim(), style: const TextStyle(height: 1.35)),
-        ]),
-      );
+    if (body.startsWith('⚠')) return ErrorCard(body.substring(2));
+    if (body.startsWith('⏳')) {
+      final lines = body.substring(1).split('\n');
+      return ToolChip(label: lines.first, detail: lines.skip(1).join('\n').replaceAll('```terminal', '').replaceAll('```', ''), working: true);
     }
-    return Align(
-      alignment: Alignment.centerRight,
-      child: Container(
-        margin: const EdgeInsets.only(left: 48, top: 3, bottom: 3),
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
-        decoration: BoxDecoration(
-            color: const Color(0xFF0B1670),
-            borderRadius: BorderRadius.circular(22).copyWith(bottomRight: const Radius.circular(6))),
-        child: text,
-      ),
+    // Odd pieces between ``` fences are code. Terminal runs are grouped into one chip.
+    final parts = body.split('```');
+    final runs = [
+      for (var i = 1; i < parts.length; i += 2)
+        if (parts[i].startsWith('terminal')) parts[i].substring(8).trim()
+    ];
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (runs.isNotEmpty) ToolChip(label: runs.length == 1 ? 'Ran 1 command' : 'Ran ${runs.length} commands', detail: runs.join('\n\n')),
+        for (var i = 0; i < parts.length; i++)
+          if (i.isOdd && !parts[i].startsWith('terminal'))
+            codeCard(context, parts[i])
+          else if (i.isEven && parts[i].trim().isNotEmpty)
+            SelectableText(parts[i].trim().replaceAll('**', '').replaceAll('`', ''), style: const TextStyle(fontSize: 16.5, height: 1.55)),
+      ]),
     );
   }
 
-  Widget codeCard(String raw) {
+  // Small preview box; "Full view" opens the whole file.
+  Widget codeCard(BuildContext context, String raw) {
     final cut = raw.indexOf('\n');
     final language = cut > 0 ? raw.substring(0, cut).trim() : '';
     final code = raw.substring(cut + 1).trimRight();
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      decoration: BoxDecoration(color: language == 'terminal' ? Colors.black : const Color(0xFF2B2B2D), border: Border.all(color: Colors.white12), borderRadius: BorderRadius.circular(18)),
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      decoration: BoxDecoration(color: const Color(0xFF1C1C1E), borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white12)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          const SizedBox(width: 14),
-          Expanded(child: Text(language.isEmpty ? 'code' : language, style: const TextStyle(color: Colors.white70))),
-          IconButton(iconSize: 18, onPressed: () => Clipboard.setData(ClipboardData(text: code)), icon: const Icon(Icons.copy, color: Colors.white)),
-          if (onRun != null && language != 'terminal')
-            IconButton(iconSize: 20, onPressed: () => onRun!(code, language), icon: const Icon(Icons.play_arrow, color: Colors.white)),
+          const SizedBox(width: 12),
+          Expanded(child: Text(language.isEmpty ? 'code' : language, style: const TextStyle(color: Colors.white54, fontSize: 12))),
+          TextButton(onPressed: () => showFull(context, language.isEmpty ? 'Code' : language, code), child: const Text('Full view')),
+          if (onRun != null) IconButton(iconSize: 18, onPressed: () => onRun!(code, language), icon: const Icon(Icons.play_arrow, color: Colors.white)),
         ]),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-          child: SelectableText(code, style: TextStyle(fontFamily: 'monospace', fontSize: 12.5, color: language == 'terminal' ? const Color(0xFF6CFF8F) : const Color(0xFFD7E3FF))),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+          child: Text(code, maxLines: 5, overflow: TextOverflow.fade, style: const TextStyle(fontFamily: 'monospace', fontSize: 12, color: Color(0xFFD7E3FF))),
         ),
       ]),
     );

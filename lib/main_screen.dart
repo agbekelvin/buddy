@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'brain.dart';
 import 'code_screen.dart';
 import 'emotion.dart';
+import 'files.dart';
 import 'home.dart';
 import 'screens.dart';
 import 'session.dart';
@@ -96,6 +97,7 @@ class _HomeState extends State<Home> {
       'Chats': () => setState(() => tab = 0),
       'Code': () => openCode(),
       'Terminal': () => push(const TerminalScreen()),
+      'Files': () => push(const FilesScreen()),
       'Tasks': () => setState(() => tab = 1),
       'Settings': openSettings,
       'Floating bubble': () => overlay.invokeMethod('start'),
@@ -180,6 +182,7 @@ class _HomeState extends State<Home> {
               item(Icons.home_outlined, 'Home', () => setState(() => tab = 2)),
               item(Icons.code, 'Code', openCode),
               item(Icons.terminal, 'Terminal', () => push(const TerminalScreen())),
+              item(Icons.folder_outlined, 'Files', () => push(const FilesScreen())),
               item(Icons.check_circle_outline, 'Tasks', () => setState(() => tab = 1)),
               item(Icons.tune, 'Customize', openSettings),
               const Divider(),

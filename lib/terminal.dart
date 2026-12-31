@@ -16,6 +16,8 @@ class Shell {
       final files = await const MethodChannel('buddy/overlay').invokeMethod<String>('files_dir');
       cwd = (await Directory('$files/projects').create(recursive: true)).path;
     }
+    // Ignore a copied "$ " prompt at the start of a line.
+    command = command.replaceAll(RegExp(r'^\s*\$\s+', multiLine: true), '');
     // python file.py is handled by the built-in Python.
     final py = RegExp(r'^python3?\s+(\S+\.py)\s*$').firstMatch(command.trim());
     if (py != null) {
@@ -55,6 +57,19 @@ class _TerminalScreenState extends State<TerminalScreen> {
   final input = TextEditingController();
   bool busy = false;
 
+  Future<void> download() async {
+    if (busy) return;
+    setState(() => busy = true);
+    // Always copy the whole projects folder, whatever folder we are in.
+    const target = '/sdcard/Download/BuddyProjects';
+    final files = await const MethodChannel('buddy/overlay').invokeMethod<String>('files_dir');
+    final out = await Shell.run('mkdir -p $target && cp -r "$files/projects/." $target && echo SAVED');
+    final saved = out.contains('SAVED');
+    lines.add(saved ? 'Saved to Downloads/BuddyProjects' : '$out\nAllow “All files” for Pocket Buddy, then tap download again.');
+    if (!saved) await const MethodChannel('buddy/overlay').invokeMethod('all_files');
+    if (mounted) setState(() => busy = false);
+  }
+
   Future<void> submit(String command) async {
     if (command.trim().isEmpty || busy) return;
     input.clear();
@@ -85,6 +100,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
         title: Text(Shell.cwd?.split('/').last ?? 'Terminal'),
         actions: [
           if (busy) IconButton(onPressed: () => Shell.running?.kill(), icon: const Icon(Icons.stop)),
+          IconButton(tooltip: 'Save to Downloads', onPressed: busy ? null : download, icon: const Icon(Icons.download)),
           IconButton(onPressed: busy ? null : () => setState(lines.clear), icon: const Icon(Icons.delete_sweep_outlined)),
         ],
       ),

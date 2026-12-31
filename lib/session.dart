@@ -46,7 +46,7 @@ class Session extends ChangeNotifier {
     store.chats.insert(0, current);
     notifyListeners();
     runLog.clear();
-    activity.value = 'Thinking…';
+    activity.value = '⏳Thinking…';
     var reply = offlineReply(text, store.todos);
     reply ??= store.apiKey.isEmpty
         ? 'Add your API key in Settings to chat with AI.'
