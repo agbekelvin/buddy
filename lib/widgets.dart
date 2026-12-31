@@ -55,6 +55,12 @@ class _InputBarState extends State<InputBar> {
 
   @override
   Widget build(BuildContext context) {
+    // "Edit" puts the old question back in the box.
+    final draft = widget.session.draft;
+    if (draft != null) {
+      widget.session.draft = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) => input.text = draft);
+    }
     return Glass(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -76,10 +82,10 @@ class _InputBarState extends State<InputBar> {
             ),
           ),
           IconButton(
-              onPressed: send,
+              onPressed: widget.session.busy ? widget.session.stop : send,
               iconSize: 22,
               style: IconButton.styleFrom(backgroundColor: Colors.white12),
-              icon: const Icon(Icons.send_outlined, color: Colors.white)),
+              icon: Icon(widget.session.busy ? Icons.stop : Icons.send_outlined, color: Colors.white)),
         ]),
       ),
     );
@@ -87,7 +93,8 @@ class _InputBarState extends State<InputBar> {
 }
 
 class Bubble extends StatelessWidget {
-  const Bubble(this.message, {super.key, this.onRun});
+  const Bubble(this.message, {super.key, this.onRun, this.typing = false});
+  final bool typing;
   final void Function(String code, String language)? onRun;
   final Message message;
 
@@ -111,6 +118,18 @@ class Bubble extends StatelessWidget {
     if (body.startsWith('⏳')) {
       final lines = body.substring(1).split('\n');
       return ToolChip(label: lines.first, detail: lines.skip(1).join('\n').replaceAll('```terminal', '').replaceAll('```', ''), working: true);
+    }
+    // Plain new replies appear bit by bit.
+    if (typing && !body.contains('```')) {
+      final text = body.replaceAll('**', '').replaceAll('`', '');
+      return TweenAnimationBuilder<int>(
+        tween: IntTween(begin: 0, end: text.characters.length),
+        duration: Duration(milliseconds: (text.length * 10).clamp(200, 3000)),
+        builder: (_, n, __) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: SelectableText(text.characters.take(n).toString(), style: const TextStyle(fontSize: 16.5, height: 1.55)),
+        ),
+      );
     }
     // Odd pieces between ``` fences are code. Terminal runs are grouped into one chip.
     final parts = body.split('```');

@@ -72,6 +72,17 @@ class Settings extends StatelessWidget {
           field('Anthropic API key', store.claudeKey, store.setApiKey, secret: true),
           field('Groq API key', store.groqKey, (v) => store.prefs.setString('groqKey', v.trim()), secret: true),
         ]),
+        section('Memory (${store.memory.length})', [
+          for (final fact in store.memory) ListTile(dense: true, title: Text(fact)),
+          ListTile(
+            leading: const Icon(Icons.delete_outline),
+            title: const Text('Clear memory'),
+            onTap: () async {
+              await store.prefs.remove('memory');
+              changed();
+            },
+          ),
+        ]),
         section('Floating bubble', [
           action(Icons.bubble_chart_outlined, 'Turn on', 'start'),
           action(Icons.cancel_outlined, 'Turn off', 'stop'),

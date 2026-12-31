@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'brain.dart';
 import 'code_screen.dart';
 import 'emotion.dart';
+import 'extras.dart';
 import 'files.dart';
 import 'home.dart';
 import 'screens.dart';
@@ -104,7 +105,7 @@ class _HomeState extends State<Home> {
     };
     return Column(children: [
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        Glass(child: IconButton(onPressed: () => SystemNavigator.pop(), icon: const Icon(Icons.close, color: Colors.white))),
+        Builder(builder: (c) => Glass(child: IconButton(onPressed: () => Scaffold.of(c).openDrawer(), icon: const Icon(Icons.menu, color: Colors.white)))),
         PopupMenuButton<String>(
           icon: const Icon(Icons.more_horiz, color: Colors.white54),
           color: const Color(0xE61C1C1E),
@@ -112,8 +113,6 @@ class _HomeState extends State<Home> {
           itemBuilder: (_) => [for (final k in menu.keys) PopupMenuItem(value: k, child: Text(k))],
         ),
       ]),
-      Text(s.botName.toUpperCase(),
-          style: const TextStyle(fontSize: 34, letterSpacing: 14, fontWeight: FontWeight.w300, color: Colors.white, shadows: [Shadow(color: Color(0x884DE8FF), blurRadius: 24)])),
       if (list.isEmpty) ...[
         Expanded(flex: 4, child: Orb(mood: session.mood, active: active)),
         SizedBox(height: 70, child: Orb(mood: session.mood, active: active, wave: true)),
@@ -123,11 +122,30 @@ class _HomeState extends State<Home> {
           child: ListView.builder(
               reverse: true,
               itemCount: list.length,
-              itemBuilder: (_, i) => Bubble(list[list.length - 1 - i], onRun: openCode)),
+              itemBuilder: (_, i) => bubbleAt(list, i)),
         ),
       ],
       InputBar(session: session, hint: 'Ask ${s.botName} anything…'),
     ]);
+  }
+
+  Widget bubbleAt(List<Message> list, int i) {
+    final m = list[list.length - 1 - i];
+    final bubble = Bubble(m, key: ObjectKey(m), onRun: openCode, typing: identical(m, session.fresh));
+    if (i != 0 || m.me || session.busy) return bubble;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      bubble,
+      Row(children: [
+        IconButton(tooltip: 'Retry', iconSize: 18, onPressed: session.retry, icon: const Icon(Icons.refresh, color: Colors.white54)),
+        IconButton(tooltip: 'Edit question', iconSize: 18, onPressed: session.edit, icon: const Icon(Icons.edit_outlined, color: Colors.white54)),
+      ]),
+    ]);
+  }
+
+  void say(Future<String> job) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final text = await job;
+    messenger.showSnackBar(SnackBar(content: Text(text)));
   }
 
   Widget chat() {
@@ -139,7 +157,7 @@ class _HomeState extends State<Home> {
             : ListView.builder(
                 reverse: true,
                 itemCount: list.length,
-                itemBuilder: (_, i) => Bubble(list[list.length - 1 - i], onRun: openCode),
+                itemBuilder: (_, i) => bubbleAt(list, i),
               ),
       ),
       InputBar(session: session),
@@ -185,6 +203,8 @@ class _HomeState extends State<Home> {
               item(Icons.folder_outlined, 'Files', () => push(const FilesScreen())),
               item(Icons.check_circle_outline, 'Tasks', () => setState(() => tab = 1)),
               item(Icons.tune, 'Customize', openSettings),
+              item(Icons.save_alt, 'Save chats', () => say(exportChats(widget.store))),
+              item(Icons.undo, 'Undo file changes', () => say(undoChanges())),
               const Divider(),
               for (final c in widget.store.chats.take(20))
                 ListTile(
@@ -221,7 +241,7 @@ class _HomeState extends State<Home> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      drawer: tab == 2 ? null : drawer(),
+      drawer: drawer(),
       appBar: tab == 2
           ? null
           : AppBar(

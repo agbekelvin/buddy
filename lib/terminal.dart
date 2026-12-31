@@ -18,6 +18,8 @@ class Shell {
     }
     // Ignore a copied "$ " prompt at the start of a line.
     command = command.replaceAll(RegExp(r'^\s*\$\s+', multiLine: true), '');
+    final inline = RegExp(r"""^python3?\s+-c\s+(["'])([\s\S]*)\1\s*$""").firstMatch(command.trim());
+    if (inline != null) return runCode('python', inline.group(2)!);
     // python file.py is handled by the built-in Python.
     final py = RegExp(r'^python3?\s+(\S+\.py)\s*$').firstMatch(command.trim());
     if (py != null) {

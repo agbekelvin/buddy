@@ -1,6 +1,8 @@
 package com.example.pocket_buddy
 
 import android.content.ContentValues
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.Intent
 import android.os.Environment
 import java.io.File
@@ -130,6 +132,16 @@ class MainActivity : FlutterActivity() {
                     result.success("Asked")
                 }
                 "save_download" -> result.success(saveDownload(File(call.argument<String>("path") ?: "")))
+                "set_reminder" -> {
+                    if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 6)
+                    val minutes = (call.argument<Number>("minutes") ?: 1).toLong().coerceAtLeast(1)
+                    val id = System.currentTimeMillis().toInt()
+                    val alert = PendingIntent.getBroadcast(this, id,
+                        Intent(this, Reminder::class.java).putExtra("text", call.argument<String>("text")), PendingIntent.FLAG_IMMUTABLE)
+                    getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(
+                        AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + minutes * 60000, alert)
+                    result.success("Reminder set for about $minutes minutes from now.")
+                }
                 "files_dir" -> result.success(filesDir.absolutePath)
                 "pick_file" -> {
                     picking?.success(null)

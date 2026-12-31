@@ -78,6 +78,10 @@ class _ToolChipState extends State<ToolChip> with SingleTickerProviderStateMixin
         ),
       );
     }
+    // No terminal icon unless a command is involved.
+    if (widget.detail.isEmpty) {
+      return Align(alignment: Alignment.centerLeft, child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: label));
+    }
     return Align(
       alignment: Alignment.centerLeft,
       child: Padding(
@@ -86,7 +90,7 @@ class _ToolChipState extends State<ToolChip> with SingleTickerProviderStateMixin
           avatar: const Icon(Icons.terminal, size: 16, color: Color(0xFF6CFF8F)),
           label: label,
           shape: const StadiumBorder(),
-          onPressed: widget.detail.isEmpty ? () {} : () => showFull(context, 'Terminal', widget.detail, color: const Color(0xFF6CFF8F)),
+          onPressed: () => showFull(context, 'Terminal', widget.detail, color: const Color(0xFF6CFF8F)),
         ),
       ),
     );

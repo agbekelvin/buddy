@@ -5,12 +5,37 @@ import 'store.dart';
 
 class Session extends ChangeNotifier {
   Session(this.store) {
+    memoryStore = store;
     activity.addListener(notifyListeners);
     chat = store.chats.isEmpty ? _blank() : store.chats.first;
   }
   final Store store;
   late Chat chat;
   bool busy = false;
+  Message? fresh;
+  String? draft;
+
+  void stop() => stopAI();
+
+  /// Removes the last question and its answer and returns the question.
+  String? takeLast() {
+    final list = chat.messages;
+    final at = list.lastIndexWhere((m) => m.me);
+    if (busy || at < 0) return null;
+    final text = list[at].text;
+    list.removeRange(at, list.length);
+    return text;
+  }
+
+  void retry() {
+    final text = takeLast();
+    if (text != null) send(text);
+  }
+
+  void edit() {
+    draft = takeLast();
+    notifyListeners();
+  }
   Mood mood = happy;
   DateTime lastActive = DateTime.now();
 
@@ -46,6 +71,8 @@ class Session extends ChangeNotifier {
     store.chats.insert(0, current);
     notifyListeners();
     runLog.clear();
+    stopped = false;
+    backedUp = false;
     activity.value = '⏳Thinking…';
     var reply = offlineReply(text, store.todos);
     reply ??= store.apiKey.isEmpty
@@ -62,7 +89,8 @@ class Session extends ChangeNotifier {
     lastActive = DateTime.now();
     // Keep the code and terminal output above the answer.
     if (runLog.isNotEmpty && !reply.startsWith('⚠')) reply = '$runLog$reply';
-    current.messages.add(Message(reply, false));
+    fresh = Message(reply, false);
+    current.messages.add(fresh!);
     await store.save();
     busy = false;
     notifyListeners();

@@ -46,6 +46,7 @@ class Store {
   String get name => prefs.getString('name') ?? '';
   Future<void> setName(String v) => prefs.setString('name', v.trim());
 
+  List<String> get memory => prefs.getStringList('memory') ?? const [];
   String get botName => prefs.getString('bot') ?? 'Buddy';
   bool get cat => prefs.getBool('cat') ?? false;
   Color get tint => moods[prefs.getInt('tint') ?? 0].color;
